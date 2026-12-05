@@ -175,10 +175,10 @@ class ToolPage(QWidget):
         return True
 
     def cancel_task(self) -> None:
-        self.window.cancel_task()
+        self.window.cancel_task(self)
 
     def is_task_cancelled(self) -> bool:
-        return self.window.is_task_cancelled()
+        return self.window.is_task_cancelled(self)
 
     def notify(
         self, message: str, severity: str = "information", timeout: int = 5

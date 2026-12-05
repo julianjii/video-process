@@ -144,37 +144,47 @@ class FeatureWindow(QMainWindow):
     # ==================================================================
     # WindowHost：任务调度
     # ==================================================================
+    def _sync_status(self) -> None:
+        """按当前并行任务数刷新状态栏。"""
+        if self.hub.running:
+            self.status_bar.set_running(True, self.hub.running_label)
+        else:
+            self.status_bar.set_running(False)
+
     def reserve_task(self, page: object) -> bool:
         if not self.hub.reserve(page):
-            self.notify("已有任务正在运行", "warning", timeout=3)
-            self.log_system("已有任务正在运行，已拒绝新的执行请求",
-                            LogLevel.WARNING)
+            title = getattr(getattr(page, "definition", None), "title", "")
+            self.notify(f"{title} 已有任务在运行", "warning", timeout=3)
+            self.log_system(
+                f"{title} 已有任务在运行，已拒绝重复执行", LogLevel.WARNING
+            )
             return False
-        title = getattr(getattr(page, "definition", None), "title", "")
-        self.status_bar.set_running(True, title)
+        self._sync_status()
         return True
 
     def release_task(self, page: object) -> None:
         self.hub.release(page)
-        if not self.hub.running:
-            self.status_bar.set_running(False)
+        self._sync_status()
 
     def start_task(
         self, page: object, definition: ToolDefinition, values: dict
     ) -> bool:
         return self.hub.start(page, definition, values, self.settings)
 
-    def cancel_task(self) -> None:
+    def cancel_task(self, page: object = None) -> None:
         if not self.hub.running:
             self.notify("当前没有正在运行的任务", "information", timeout=2)
             return
-        self.hub.cancel()
+        if page is not None and not self.hub.has_task(page):
+            self.notify("本功能没有正在运行的任务", "information", timeout=2)
+            return
+        self.hub.cancel(page)
         self.log_system(
             "正在请求停止…（等待当前 ffmpeg 进程退出）", LogLevel.WARNING
         )
 
-    def is_task_cancelled(self) -> bool:
-        return self.hub.is_cancelled()
+    def is_task_cancelled(self, page: object = None) -> bool:
+        return self.hub.is_cancelled(page)
 
     # ==================================================================
     # WindowHost：跨功能回填 / 设置刷新

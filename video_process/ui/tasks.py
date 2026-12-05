@@ -83,7 +83,7 @@ class ToolTask(QObject):
 
 
 class TaskRunner(QObject):
-    """管理单个后台任务的生命周期（exclusive：同时只允许一个任务）。"""
+    """管理单个后台任务的生命周期（一个实例只跑一个任务，可多个并行）。"""
 
     #: (message, LogLevel)
     logRequested = pyqtSignal(str, object)
@@ -146,6 +146,8 @@ class TaskRunner(QObject):
         if self._thread is not None:
             self._thread.deleteLater()
             self._thread = None
+        # 线程退出后执行器不再被引用（TaskHub 已摘掉），自行释放
+        self.deleteLater()
 
     def wait(self, msecs: int = 3000) -> None:
         """等待线程退出（关闭窗口前调用，避免留下 ffmpeg 孤儿进程）。"""

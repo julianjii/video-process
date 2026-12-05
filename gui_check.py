@@ -164,19 +164,29 @@ def main() -> int:
         f"{tool_id} {qt_args} {action}",
     )
 
-    print("\n[6] 后台任务日志按发起页路由")
+    print("\n[6] 并行任务日志按发起页路由")
 
-    def probe(ctx, **_values):
-        ctx.log("async-marker")
-        time.sleep(0.2)
-        return TaskResult(success=True, message="async-done")
+    def make_probe(tag: str):
+        def probe(ctx, **_values):
+            ctx.log(f"{tag}-marker")
+            time.sleep(0.3)
+            return TaskResult(success=True, message=f"{tag}-done")
+
+        return probe
 
     probe_def = ToolDefinition(
         id="async-probe",
         title="后台任务探针",
         group="测试",
         specs=[],
-        runner=probe,
+        runner=make_probe("async"),
+    )
+    audio_probe_def = ToolDefinition(
+        id="async-probe-audio",
+        title="并行任务探针",
+        group="测试",
+        specs=[],
+        runner=make_probe("audio"),
     )
 
     win.switch_to("merge")
@@ -184,8 +194,13 @@ def main() -> int:
     audio_page = pages["audio"]
     check("启动后台任务", merge_page.run_task(probe_def, {}, panel=merge_page))
     check(
-        "运行中拒绝第二个任务",
-        pages["trim-edges"].begin_task("冲突任务") is False,
+        "运行中可并行启动第二个任务",
+        audio_page.run_task(audio_probe_def, {}, panel=audio_page),
+    )
+    check(
+        "两个任务同时在跑",
+        win.hub.running_count == 2,
+        str(win.hub.running_count),
     )
     win.switch_to("audio")
 
@@ -199,17 +214,23 @@ def main() -> int:
     audio_page.flush_log()
     win._system_page.flush_log()
     merge_text = merge_page.log_view.toPlainText()
+    audio_text = audio_page.log_view.toPlainText()
     check(
         "任务日志与结果回到发起页",
         "async-marker" in merge_text and "async-done" in merge_text,
     )
     check(
-        "切换后目标页没有该任务日志",
-        "async-marker" not in audio_page.log_view.toPlainText(),
+        "并行任务的日志回到各自的页",
+        "audio-marker" in audio_text and "audio-done" in audio_text,
     )
     check(
-        "调度冲突写入系统日志",
-        "已有任务正在运行" in win._system_page.log_view.toPlainText(),
+        "并行任务日志互不串页",
+        "audio-marker" not in merge_text
+        and "async-marker" not in audio_text,
+    )
+    check(
+        "并行执行不再提示冲突",
+        "已有任务正在运行" not in win._system_page.log_view.toPlainText(),
     )
     check(
         "任务结束状态栏回到空闲",
