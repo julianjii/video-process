@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
+import shutil
 from typing import Callable, Iterable, List, Optional
 
 # 视频扩展名（与原项目保持一致）
@@ -231,6 +233,48 @@ def temp_dir_for(base_dir: str, name: str) -> str:
     path = os.path.join(base_dir, name)
     ensure_dir(path)
     return path
+
+
+def short_hash(text: str, length: int = 8) -> str:
+    """返回字符串的 sha1 短摘要，用于缓存目录名去重。"""
+    return hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:length]
+
+
+def _cache_stem(key: str, max_stem: int = 60) -> str:
+    """从路径提取可安全用于目录名的短文件名。
+
+    过滤 Windows 非法字符、截断过长名称，并去掉结尾的空白与点
+    （Windows 不允许目录名以空格/点结尾）。
+    """
+    stem = os.path.splitext(os.path.basename(key))[0]
+    stem = safe_filename(stem, "file")[:max_stem].strip(" .")
+    return stem or "file"
+
+
+def per_file_temp_dir(base_dir: str, name: str, key: str,
+                      max_stem: int = 60) -> str:
+    """为单个文件（或单个批次）创建专属缓存目录。
+
+    路径：``{base_dir}/{name}/{key 文件名}_{sha1(key) 前 8 位}/``
+
+    目录名带路径哈希，因此不同目录下的同名文件、以及输出到同一目录的
+    同名输入文件都不会共用缓存，多个文件同时处理时不会误用彼此的中间文件。
+    """
+    digest = short_hash(os.path.abspath(key).lower())
+    path = os.path.join(base_dir, name, f"{_cache_stem(key, max_stem)}_{digest}")
+    ensure_dir(path)
+    return path
+
+
+def purge_temp_dir(path: str) -> None:
+    """递归删除缓存目录，并回收其空的上级目录，失败静默。"""
+    if not path:
+        return
+    try:
+        shutil.rmtree(path, ignore_errors=True)
+    except OSError:
+        pass
+    cleanup_dir(os.path.dirname(path))
 
 
 def cleanup_dir(path: str) -> None:

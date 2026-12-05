@@ -19,11 +19,11 @@ from ..core.amf import build_encode_args, require_amf
 from ..core.ffmpeg import FFmpegRunner, build_faststart_args
 from ..core.models import TaskResult, ToolContext, ToolError
 from ..core.paths import (
-    cleanup_dir,
     ensure_dir,
+    per_file_temp_dir,
+    purge_temp_dir,
     scan_videos,
     sibling_path,
-    temp_dir_for,
     validate_path,
 )
 from ..core.probe import get_duration
@@ -69,8 +69,6 @@ def _trim_one(
 
     base_name = os.path.splitext(os.path.basename(input_file))[0]
     input_dir = os.path.dirname(input_file) or "."
-    temp_dir = temp_dir_for(input_dir, "trimmed")
-    temp_ts = os.path.join(temp_dir, f"{base_name}_temp.ts")
 
     # AMD 重编码本身就是帧级精确，一步直出，无需 TS 中间流
     if mode == "amd":
@@ -91,8 +89,10 @@ def _trim_one(
         except (ToolError, RuntimeError) as exc:
             ctx.error(f"  裁剪失败: {exc}")
             return False
-        finally:
-            cleanup_dir(temp_dir)
+
+    # 每个输入文件独占一个缓存子目录，避免多文件同时处理时串用中间文件
+    temp_dir = per_file_temp_dir(input_dir, "trimmed", input_file)
+    temp_ts = os.path.join(temp_dir, f"{base_name}_temp.ts")
 
     try:
         # 步骤1: 无损转 TS 容器
@@ -113,12 +113,7 @@ def _trim_one(
         ctx.error(f"  裁剪失败: {exc}")
         return False
     finally:
-        try:
-            if os.path.exists(temp_ts):
-                os.remove(temp_ts)
-        except OSError:
-            pass
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def trim_edges(

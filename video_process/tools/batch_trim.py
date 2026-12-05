@@ -19,10 +19,10 @@ from ..core.amf import build_encode_args, require_amf
 from ..core.ffmpeg import FFmpegRunner, build_faststart_args
 from ..core.models import TaskResult, ToolContext, ToolError
 from ..core.paths import (
-    cleanup_dir,
     ensure_dir,
+    per_file_temp_dir,
+    purge_temp_dir,
     scan_videos,
-    temp_dir_for,
     validate_path,
 )
 from ..core.probe import get_duration
@@ -71,7 +71,9 @@ def _trim_fast(
 
     base_name = os.path.basename(input_file)
     out_file = os.path.join(output_dir, base_name)
-    temp_dir = temp_dir_for(output_dir, "trimmed")
+    # 缓存 key 取输入文件路径：多个输入目录下的同名文件输出到同一目录时，
+    # 仍各自拥有独立缓存，不会互相覆盖 TS 中间文件
+    temp_dir = per_file_temp_dir(output_dir, "trimmed", input_file)
     temp_ts = os.path.join(temp_dir, f"{base_name}.ts")
 
     try:
@@ -92,12 +94,7 @@ def _trim_fast(
         ctx.error(f"  失败: {exc}")
         return False
     finally:
-        try:
-            if os.path.exists(temp_ts):
-                os.remove(temp_ts)
-        except OSError:
-            pass
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def _trim_amd(

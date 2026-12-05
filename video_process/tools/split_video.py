@@ -23,10 +23,10 @@ from typing import List, Optional, Tuple
 from ..core.ffmpeg import FFmpegRunner, build_faststart_args
 from ..core.models import TaskResult, ToolContext, ToolError
 from ..core.paths import (
-    cleanup_dir,
     ensure_dir,
+    per_file_temp_dir,
+    purge_temp_dir,
     remove_files,
-    temp_dir_for,
     validate_path,
 )
 from ..core.probe import get_codec, get_duration, get_keyframes
@@ -254,7 +254,8 @@ def _split_fast(
 ) -> None:
     """逐段提取 TS -> 逐段 remux 为目标格式（不重编码）。"""
     ctx = runner.ctx
-    temp_dir = temp_dir_for(out_dir, "trimmed_split")
+    # 每个输入文件独占缓存子目录，避免多文件同时处理时串用分段中间文件
+    temp_dir = per_file_temp_dir(out_dir, "trimmed_split", input_file)
     ts_files: List[str] = []
 
     try:
@@ -285,8 +286,7 @@ def _split_fast(
                             f"{os.path.basename(out_files[i])}",
             )
     finally:
-        remove_files(ts_files)
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def _split_precise(

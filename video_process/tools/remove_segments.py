@@ -30,11 +30,11 @@ from ..core.amf import build_encode_args, require_amf
 from ..core.ffmpeg import FFmpegRunner, build_faststart_args
 from ..core.models import TaskResult, ToolContext, ToolError
 from ..core.paths import (
-    cleanup_dir,
     ensure_dir,
+    per_file_temp_dir,
+    purge_temp_dir,
     remove_files,
     scan_videos,
-    temp_dir_for,
     validate_path,
     write_concat_list,
 )
@@ -253,7 +253,8 @@ def _remove_one(
         else:
             # 同样走 TS 中间流：直接对 MP4 做 -ss + copy 会让视频轨退到上一个
             # 关键帧而音频轨精确 seek，造成音画不同步与时长漂移。
-            temp_dir = temp_dir_for(input_dir, "trimmed")
+            # 每个输入文件独占缓存子目录，避免多文件同时处理时串用中间文件
+            temp_dir = per_file_temp_dir(input_dir, "trimmed", input_file)
             temp_ts = os.path.join(temp_dir, f"{base_name}_single.ts")
             ctx.log("  单个保留段，TS 中间格式裁剪...")
             try:
@@ -276,8 +277,7 @@ def _remove_one(
                 remove_files([output_file])
                 return False, []
             finally:
-                remove_files([temp_ts])
-                cleanup_dir(temp_dir)
+                purge_temp_dir(temp_dir)
 
         actual = get_duration(output_file)
         actual_dur = actual if actual is not None else seg_duration
@@ -302,7 +302,8 @@ def _remove_one(
     # （例如请求 3s 实际得到 8.1s）。TS 容器不依赖 moov atom，
     # 配合 -bsf:v h264_mp4toannexb 可保证音视频起点一致。
     # 本代码库中 split_video / merge_videos 的快速模式同样采用该策略。
-    temp_dir = temp_dir_for(input_dir, "trimmed")
+    # 每个输入文件独占缓存子目录：分段文件按来源命名，杜绝串用他人中间文件
+    temp_dir = per_file_temp_dir(input_dir, "trimmed", input_file)
     seg_files: List[str] = []
     concat_list = os.path.join(temp_dir, f"{base_name}_concat_list.txt")
 
@@ -314,7 +315,7 @@ def _remove_one(
 
         for i, (start, end) in enumerate(keep_segments):
             ctx.check_cancel()
-            seg_file = os.path.join(temp_dir, f"segment_{i:03d}.ts")
+            seg_file = os.path.join(temp_dir, f"{base_name}_seg_{i:03d}.ts")
             seg_duration = end - start
             cmd = _segment_cmd(input_file, start, seg_duration, seg_file,
                                enc_args)
@@ -358,8 +359,7 @@ def _remove_one(
         remove_files([output_file])
         return False, []
     finally:
-        remove_files([*seg_files, concat_list])
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def _safe_replace(ctx: ToolContext, tmp: str, final: str, original: str) -> None:

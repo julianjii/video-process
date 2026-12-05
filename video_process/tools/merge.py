@@ -20,12 +20,12 @@ from ..core.amf import build_encode_args, require_amf
 from ..core.ffmpeg import FFmpegRunner, build_faststart_args, build_progress_args
 from ..core.models import TaskResult, ToolContext, ToolError
 from ..core.paths import (
-    cleanup_dir,
     ensure_dir,
     human_size,
+    per_file_temp_dir,
+    purge_temp_dir,
     remove_files,
     scan_videos,
-    temp_dir_for,
     validate_path,
     write_concat_list,
 )
@@ -184,7 +184,8 @@ def _merge_fast_ts(
     out: str,
 ) -> None:
     """模式1：逐文件转 TS -> concat 成单一 TS -> remux 为 MP4。"""
-    temp_dir = temp_dir_for(directory, "temp")
+    # 按输出文件隔离合并批次：同目录下不同合并任务的中间文件互不干扰
+    temp_dir = per_file_temp_dir(directory, "temp", out)
     ts_files: List[str] = []
     list_file = os.path.join(temp_dir, "filelist.txt")
     concat_ts = os.path.join(temp_dir, "concat_all.ts")
@@ -222,8 +223,7 @@ def _merge_fast_ts(
             )
     finally:
         ctx.log("清理临时文件...")
-        remove_files([*ts_files, list_file, concat_ts])
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def _merge_convert(
@@ -234,7 +234,7 @@ def _merge_convert(
     encoder: str = "cpu",
 ) -> None:
     """模式2：逐个重编码为统一 MP4 -> concat 合并。"""
-    temp_dir = temp_dir_for(directory, "temp")
+    temp_dir = per_file_temp_dir(directory, "temp", out)
     converted: List[str] = []
     list_file = os.path.join(temp_dir, "filelist.txt")
     ctx = runner.ctx
@@ -257,8 +257,7 @@ def _merge_convert(
         )
     finally:
         ctx.log("清理临时文件...")
-        remove_files([*converted, list_file])
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
 
 
 def _merge_direct_gpu(
@@ -273,7 +272,7 @@ def _merge_direct_gpu(
     # 探测首个源文件的编码来选 AMF 编码器：concat 列表本身无法探测
     enc_args = build_encode_args(ctx, files[0], quality="balanced", cqp=True, qp=23)
 
-    temp_dir = temp_dir_for(directory, "temp")
+    temp_dir = per_file_temp_dir(directory, "temp", out)
     list_file = os.path.join(temp_dir, "filelist.txt")
     try:
         write_concat_list(files, list_file)
@@ -285,5 +284,4 @@ def _merge_direct_gpu(
             description="  GPU 合并中...",
         )
     finally:
-        remove_files([list_file])
-        cleanup_dir(temp_dir)
+        purge_temp_dir(temp_dir)
