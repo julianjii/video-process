@@ -395,20 +395,6 @@ def main():
             d = duration_of(os.path.join(WORK, "a_amd.mp4"))
             check("trim AMD 时长 ≈ 6s", 5.0 < d < 7.5, f"(实际 {d:.2f}s)")
 
-    # ---------- 3. batch_trim ----------
-    print("\n[3] 批量裁剪（时长语义，切开头2s + 结尾2s）")
-    from video_process.tools.batch_trim import batch_trim
-    bd = os.path.join(WORK, "batch")
-    os.makedirs(bd)
-    shutil.copy(src1, os.path.join(bd, "a.mp4"))
-    r = batch_trim(bd, start_cut="2", end_cut="2", ctx=mkctx())
-    check("batch_trim 成功", r.success, r.message)
-    cut = os.path.join(bd, "cut", "a.mp4")
-    check("batch_trim 输出到 cut/", os.path.exists(cut))
-    if os.path.exists(cut):
-        d = duration_of(cut)
-        check("batch 时长 ≈ 8s", 7.0 < d < 9.5, f"(实际 {d:.2f}s)")
-
     # ---------- 4. remove_segments ----------
     print("\n[4] 片段删除（删 3s-5s 与 8s-10s）+ 字幕同步")
     from video_process.tools.remove_segments import remove_segments
@@ -599,7 +585,7 @@ def main():
     from video_process.settings_store import load_settings
 
     _parser, cli_tools = cli.build_parser(load_settings())
-    check("cli 生成全部子命令", len(cli_tools) == 18, f"实际 {len(cli_tools)} 个")
+    check("cli 生成全部子命令", len(cli_tools) == 17, f"实际 {len(cli_tools)} 个")
     check("cli 不暴露纯界面面板 settings", "settings" not in cli_tools)
 
     missing = []

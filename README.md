@@ -100,7 +100,7 @@ ffmpeg/AMF 环境自检、全局设置保存与任务调度提示；各功能的
 
 ## 命令行（CLI）
 
-不启动界面也能跑全部 18 个功能。参数规格与图形界面**共用同一份声明**（`defs/`），
+不启动界面也能跑全部 17 个功能。参数规格与图形界面**共用同一份声明**（`defs/`），
 所以字段名、默认值、取值范围、校验规则完全一致；每个子命令的 `--help` 就是权威说明。
 
 ```powershell
@@ -115,7 +115,6 @@ dist\video-process\视频处理工具集-命令行.exe --help  # 打包后的控
 |---|---|---|
 | `merge` | 视频合并 | `--directory` |
 | `trim-edges` | 开头结尾裁剪 | `--input-path` |
-| `batch-trim` | 批量裁剪（切掉固定时长） | `--directory` |
 | `remove-segments` | 片段删除（去广告） | `--input-path` `--segments` |
 | `extract-segments` | 片段提取 | `--input-path` `--segments` |
 | `split` | 视频分割 | `--input-file` `--split-points` |
@@ -163,8 +162,8 @@ python -m video_process.cli merge D:\剧集\S01
 python -m video_process.cli remove-segments D:\剧集\01.mp4 `
     --segments "开头-1:00,5:00-6:00" --mode amd --overwrite
 
-# 每集开头切 15 秒、结尾切 1 分 30 秒，输出到 cut/
-python -m video_process.cli batch-trim D:\录播 --start-cut 15 --end-cut 1:30
+# 开头结尾裁剪（文件夹模式）：所有视频去掉片头 15 秒，保留到 1:30 结束
+python -m video_process.cli trim-edges D:\录播 --start 15 --end 1:30
 
 # 截图与提音轨（静默模式只报错误）
 python -m video_process.cli frame D:\a.mp4 --time-position 1:30
@@ -191,8 +190,7 @@ python -m video_process.cli zh-convert --text "软件和鼠标" --conversion s2t
 | 功能 | 说明 |
 |---|---|
 | 视频合并 | 按文件名排序合并。TS 流快速 / CPU(lix264) / GPU(h264_amf) 三模式 |
-| 开头结尾裁剪 | **按绝对时间点**裁剪，保留 `[开头, 结尾)`。快速无损 / AMD 硬件加速 |
-| 批量裁剪 | **按要切掉的时长**批量裁剪，默认输出到 `cut/` |
+| 开头结尾裁剪 | **按绝对时间点**裁剪，保留 `[开头, 结尾)`，支持单个文件或整个文件夹。快速无损 / AMD 硬件加速 |
 | 片段删除 | 删除多个时间段并合并剩余部分，可自动同步同名 SRT 字幕。快速流复制 / AMD 硬件加速 |
 | 片段提取 | 每段输出为独立文件。快速流复制 / AMD 硬件加速 |
 | 视频分割 | 按多个时间点分割。快速无损 / 精确重编码 / AMD 加速 + 关键帧对齐 |
@@ -256,7 +254,6 @@ python -m video_process.cli zh-convert --text "软件和鼠标" --conversion s2t
 |---|---|
 | 视频合并 | `{首文件名}_{末文件名}_merge_videos.mp4` |
 | 开头结尾裁剪 | `{原名}_trim_edges.mp4` |
-| 批量裁剪 | 原名（输出到 `cut/` 子目录） |
 | 片段删除 | `{原名}_processed.mp4` |
 | 片段提取 | `{原名}_{序号}_{开始}-{结尾}.mp4` |
 | 视频分割 | `{原名}_1.ext`、`{原名}_2.ext` … |

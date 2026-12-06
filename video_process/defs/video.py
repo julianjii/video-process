@@ -18,7 +18,6 @@ from ..param_spec import (
     validate_time_points,
 )
 from ..tools.adjust_volume import adjust_volume
-from ..tools.batch_trim import batch_trim
 from ..tools.compress import QUALITY_CHOICES as COMPRESS_QUALITY_CHOICES
 from ..tools.compress import compress_video
 from ..tools.convert import MODE_CHOICES as CONVERT_MODE_CHOICES
@@ -180,73 +179,6 @@ TRIM_EDGES = ToolDefinition(
         *amd_specs(),
     ],
     runner=trim_edges,
-)
-
-BATCH_TRIM = ToolDefinition(
-    id="batch-trim",
-    title="批量裁剪（切掉固定时长）",
-    group=GROUP,
-    description=(
-        "按「要切掉的时长」批量裁剪文件夹内所有视频。\n"
-        "  · 开头切掉：从 0 秒开始往后切这么长\n"
-        "  · 结尾切掉：从末尾往前切这么长\n"
-        "适用于片头片尾一致的剧集或录播。默认输出到子目录 cut/。"
-    ),
-    specs=[
-        ParamSpec(
-            name="directory",
-            label="视频文件夹",
-            kind="dir",
-            help="文件夹内的所有视频都会被处理",
-        ),
-        ParamSpec(
-            name="start_cut",
-            label="开头切掉的时长",
-            kind="text",
-            default="0",
-            required=False,
-            help="支持 90 / 1:30 / 0:01:00，0 表示不切",
-        ),
-        ParamSpec(
-            name="end_cut",
-            label="结尾切掉的时长",
-            kind="text",
-            default="0",
-            required=False,
-            help="支持 90 / 1:30 / 0:01:00，0 表示不切",
-        ),
-        ParamSpec(
-            name="output_dir",
-            label="输出文件夹（可选）",
-            kind="outdir",
-            default="",
-            required=False,
-            help="留空=输出到 {输入目录}/cut",
-        ),
-        ParamSpec(
-            name="mode",
-            label="裁剪模式",
-            kind="choice",
-            default="fast",
-            choices=[
-                ("快速无损（TS 流 copy，秒级完成）", "fast"),
-                ("AMD 硬件加速（AMF 重编码，帧级精确）", "amd"),
-            ],
-            help="快速模式切点对齐关键帧；AMD 模式帧级精确",
-        ),
-        ParamSpec(
-            name="quality",
-            label="AMF 质量预设",
-            kind="choice",
-            default="balanced",
-            choices=QUALITY_CHOICES,
-            required=False,
-            visible_when=("mode", "amd"),
-            help="仅 AMD 模式生效",
-            setting="amf_quality",
-        ),
-    ],
-    runner=batch_trim,
 )
 
 REMOVE_SEGMENTS = ToolDefinition(
@@ -575,7 +507,6 @@ VOLUME = ToolDefinition(
 DEFS = [
     MERGE,
     TRIM_EDGES,
-    BATCH_TRIM,
     REMOVE_SEGMENTS,
     EXTRACT_SEGMENTS,
     SPLIT,
