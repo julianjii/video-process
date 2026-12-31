@@ -68,7 +68,7 @@ run.bat
 主窗口导航末尾的「系统」分组依次是「系统日志」与「全局设置」：系统日志集中显示
 ffmpeg/AMF 环境自检、全局设置保存与任务调度提示；各功能的执行日志与系统消息互不混在一起。
 
-共有 19 个工具，分为 5 个分组：视频处理（9 个）、音视频提取（2 个）、字幕工具（5 个）、工具箱（2 个）、系统（1 个）。
+共有 19 个工具，分为 5 个分组：视频处理（8 个）、音视频提取（2 个）、字幕工具（6 个）、工具箱（2 个）、系统（1 个）。
 其中「音频批量转字幕（远程 API）」需要网络与外部字幕服务，地址每次手动填写。
 
 > 单功能窗口中没有「片段删除」页：在「时间线计算器」里点击「填入「片段删除」」时，
@@ -123,6 +123,7 @@ dist\video-process\视频处理工具集-命令行.exe --help  # 打包后的控
 | `volume` | 音量调整（视频不重编码） | `--input-path` |
 | `audio` | 音轨提取（转 MP3） | `--input-path` |
 | `frame` | 视频截图 | `--input-path` |
+| `video-subtitle` | 视频字幕合成（硬字幕） | `--video-path` `--subtitle-path` |
 | `srt2ass` | SRT 转 ASS | `--input-path` |
 | `srt-remove` | SRT 时间段删除 | `--input-file` `--ranges-spec` |
 | `jianying-subtitle` | 剪映字幕导出 | `--input-path` |
@@ -209,6 +210,7 @@ python -m video_process.cli zh-convert --text "软件和鼠标" --conversion s2t
 
 | 功能 | 说明 |
 |---|---|
+| 视频字幕合成（硬字幕） | 按 ASS 样式把字幕烧进画面，不做软字幕；默认样式参考 VideoCaptioner（白字黑边、粗体、底部居中），字号随分辨率缩放；支持 SRT/VTT/ASS，字体默认 Microsoft YaHei |
 | SRT 转 ASS | 中文字体优化样式（文泉驿正黑、48 号字、带阴影） |
 | SRT 时间段删除 | 删除指定时间段并将后续字幕时间整体前移 |
 | 剪映字幕导出 | 解析剪映草稿文件 `draft_info.json`，导出文本轨道为 SRT 或 TXT |
@@ -262,6 +264,7 @@ python -m video_process.cli zh-convert --text "软件和鼠标" --conversion s2t
 | 音量调整 | 原地替换原文件（保持原名、原目录、原格式，不产生新文件） |
 | 音轨提取 | `{原名}.mp3` / `{原名}_track{N}_{语言}.mp3` |
 | 视频截图 | `{原名}_time{NN}s.jpg` |
+| 视频字幕合成 | `{原名}_subtitled.mp4` |
 | SRT 转 ASS | `{原名}.ass` |
 | SRT 删除 | `{原名}_removed.srt` |
 | 剪映字幕导出 | 单轨道 `{草稿名}.srt`，多轨道 `{草稿名}_track{N}.srt` |

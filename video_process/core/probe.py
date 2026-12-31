@@ -91,6 +91,23 @@ def _parse_bitrate(out: Optional[str]) -> Optional[int]:
         return None
 
 
+def _parse_video_size(out: Optional[str]) -> Optional[Tuple[int, int]]:
+    if not out:
+        return None
+    try:
+        data = json.loads(out)
+        streams = data.get("streams") or []
+        if not streams:
+            return None
+        width = int(streams[0].get("width") or 0)
+        height = int(streams[0].get("height") or 0)
+        if width <= 0 or height <= 0:
+            return None
+        return width, height
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def _parse_audio_streams(out: Optional[str]) -> List[dict]:
     streams: List[dict] = []
     if not out:
@@ -148,6 +165,12 @@ _PROBES = {
          "-of", "default=noprint_wrappers=1:nokey=1"],
         _parse_bitrate,
     ),
+    "size": (
+        ["-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height",
+         "-of", "json"],
+        _parse_video_size,
+    ),
     "audio": (
         ["-v", "error", "-select_streams", "a",
          "-show_entries",
@@ -181,6 +204,12 @@ def get_bitrate(path: str) -> Optional[int]:
     """视频码率（kbps），无法检测返回 None。"""
     args, parse = _PROBES["bitrate"]
     return _cached_probe(path, "bitrate", [*args, path], parse)  # type: ignore[return-value]
+
+
+def get_video_size(path: str) -> Optional[Tuple[int, int]]:
+    """视频显示宽高 (width, height)，探测失败返回 None。"""
+    args, parse = _PROBES["size"]
+    return _cached_probe(path, "size", [*args, path], parse)  # type: ignore[return-value]
 
 
 def get_audio_streams(path: str) -> List[dict]:

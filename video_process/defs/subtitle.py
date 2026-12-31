@@ -30,6 +30,13 @@ from ..tools.jianying_subtitle import (
 )
 from ..tools.remove_srt import remove_srt_segments
 from ..tools.srt_to_ass import srt_to_ass
+from ..tools.video_subtitle import (
+    DEFAULT_FONT,
+    ENCODER_CHOICES,
+    QUALITY_CHOICES as SUBTITLE_QUALITY_CHOICES,
+    STYLE_CHOICES,
+    burn_video_subtitles,
+)
 
 GROUP = "字幕工具"
 
@@ -226,6 +233,73 @@ BCUT = ToolDefinition(
     runner=export_bcut_subtitles,
 )
 
+VIDEO_SUBTITLE = ToolDefinition(
+    id="video-subtitle",
+    title="视频字幕合成（硬字幕）",
+    group=GROUP,
+    description=(
+        "把字幕按 ASS 样式硬烧进视频画面（不封装软字幕轨）。\n"
+        "支持 .srt / .vtt / .ass 字幕；字幕会按所选样式重新渲染，"
+        "ASS 原有样式不保留。\n"
+        "默认样式参考 VideoCaptioner（白字黑边、粗体、底部居中），"
+        "字号随视频分辨率自动缩放。\n"
+        "输出: {原名}_subtitled.mp4（MP4 / H.264）"
+    ),
+    specs=[
+        ParamSpec(
+            name="video_path",
+            label="视频文件",
+            kind="file",
+            file_patterns=list(VIDEO_EXTENSIONS),
+        ),
+        ParamSpec(
+            name="subtitle_path",
+            label="字幕文件",
+            kind="file",
+            file_patterns=[".srt", ".ass", ".vtt"],
+            help="SRT / VTT / ASS 均可，ASS 原有样式会被所选样式覆盖",
+        ),
+        ParamSpec(
+            name="style",
+            label="字幕样式",
+            kind="choice",
+            default="default",
+            choices=STYLE_CHOICES,
+        ),
+        ParamSpec(
+            name="font_name",
+            label="字体名（可选）",
+            kind="text",
+            default=DEFAULT_FONT,
+            required=False,
+            help="默认 Microsoft YaHei；装了 Noto Sans SC 可填 Noto Sans SC",
+        ),
+        ParamSpec(
+            name="quality",
+            label="画质",
+            kind="choice",
+            default="medium",
+            choices=SUBTITLE_QUALITY_CHOICES,
+        ),
+        ParamSpec(
+            name="encoder",
+            label="视频编码",
+            kind="choice",
+            default="cpu",
+            choices=ENCODER_CHOICES,
+        ),
+        ParamSpec(
+            name="output_dir",
+            label="输出文件夹（可选）",
+            kind="outdir",
+            default="",
+            required=False,
+            help="留空=输出到视频同目录",
+        ),
+    ],
+    runner=burn_video_subtitles,
+)
+
 REMOTE_SUBTITLE = ToolDefinition(
     id="remote-subtitle",
     title="音频批量转字幕（远程 API）",
@@ -277,6 +351,6 @@ REMOTE_SUBTITLE = ToolDefinition(
     panel_class="remote-subtitle",
 )
 
-DEFS = [SRT2ASS, SRT_REMOVE, JIANYING, BCUT, REMOTE_SUBTITLE]
+DEFS = [VIDEO_SUBTITLE, SRT2ASS, SRT_REMOVE, JIANYING, BCUT, REMOTE_SUBTITLE]
 
 __all__ = ["GROUP", "DEFS"]

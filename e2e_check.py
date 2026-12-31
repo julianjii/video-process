@@ -533,6 +533,73 @@ def main():
         check("ass 含文泉驿正黑", "文泉驿正黑" in txt)
         check("ass 含 Dialogue", "Dialogue:" in txt)
 
+    # ---------- 11b. 视频字幕合成（硬字幕） ----------
+    print("\n[11b] 视频字幕合成（硬字幕）")
+    from video_process.core.probe import get_audio_streams, get_video_size
+    from video_process.tools.video_subtitle import burn_video_subtitles, parse_ass, parse_vtt
+
+    vsrc = os.path.join(WORK, "subsrc.mp4")
+    make_video(vsrc, duration=4)
+    vsub = os.path.join(WORK, "subsrc.srt")
+    with open(vsub, "w", encoding="utf-8") as f:
+        f.write(
+            "1\n00:00:01,000 --> 00:00:03,500\n"
+            "字幕合成测试字幕合成测试字幕合成测试\n"
+        )
+    r = burn_video_subtitles(vsrc, vsub, ctx=mkctx())
+    check("video-subtitle 成功", r.success, r.message)
+    burned = os.path.join(WORK, "subsrc_subtitled.mp4")
+    check("合成输出存在", os.path.exists(burned))
+    if os.path.exists(burned):
+        check("输出分辨率不变", get_video_size(burned) == (320, 240),
+              str(get_video_size(burned)))
+        check("输出时长 ≈ 4s", 3.5 < duration_of(burned) < 4.6,
+              f"({duration_of(burned):.2f}s)")
+        check("输出含音频流", bool(get_audio_streams(burned)))
+
+        def _region(path, t, vf):
+            res = subprocess.run(
+                ["ffmpeg", "-v", "error", "-ss", str(t), "-i", path,
+                 "-frames:v", "1", "-vf", vf, "-f", "rawvideo",
+                 "-pix_fmt", "rgb24", "-"],
+                capture_output=True,
+            )
+            return res.stdout
+
+        # 字幕区（底部）与源视频差异应明显大于画面顶部（仅重编码误差）
+        crop_bottom = "crop=320:60:0:180"
+        crop_top = "crop=320:60:0:10"
+        a = _region(vsrc, 2, crop_bottom)
+        b = _region(burned, 2, crop_bottom)
+        diff_bottom = (sum(abs(x - y) for x, y in zip(a, b)) / max(len(a), 1))
+        a2 = _region(vsrc, 2, crop_top)
+        b2 = _region(burned, 2, crop_top)
+        diff_top = (sum(abs(x - y) for x, y in zip(a2, b2)) / max(len(a2), 1))
+        check("字幕已烧进画面（底部差异明显大于顶部）",
+              diff_bottom > diff_top * 1.5 and diff_bottom > 2.0,
+              f"(底部 {diff_bottom:.2f} / 顶部 {diff_top:.2f})")
+
+    empty_srt = os.path.join(WORK, "empty.srt")
+    with open(empty_srt, "w", encoding="utf-8") as f:
+        f.write("\n")
+    r = burn_video_subtitles(vsrc, empty_srt, ctx=mkctx())
+    check("无字幕条目时失败", not r.success, r.message)
+
+    # 解析器覆盖 VTT / ASS
+    vtt_cues = parse_vtt(
+        "WEBVTT\n\nNOTE x\n\n00:00:01.000 --> 00:00:02.000\n<i>你好</i>\n"
+    )
+    check("VTT 解析", len(vtt_cues) == 1 and vtt_cues[0].text == "你好",
+          str(vtt_cues))
+    ass_cues = parse_ass(
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, "
+        "MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,"
+        "0,0,0,,{\\i1}你好\\N世界\n"
+    )
+    check("ASS 解析取时间与文本",
+          len(ass_cues) == 1 and ass_cues[0].text == "你好\n世界",
+          str(ass_cues))
+
     # ---------- 12. remove_srt ----------
     print("\n[12] SRT 时间段删除")
     from video_process.tools.remove_srt import remove_srt_segments
@@ -585,7 +652,7 @@ def main():
     from video_process.settings_store import load_settings
 
     _parser, cli_tools = cli.build_parser(load_settings())
-    check("cli 生成全部子命令", len(cli_tools) == 17, f"实际 {len(cli_tools)} 个")
+    check("cli 生成全部子命令", len(cli_tools) == 18, f"实际 {len(cli_tools)} 个")
     check("cli 不暴露纯界面面板 settings", "settings" not in cli_tools)
 
     missing = []
